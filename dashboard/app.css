@@ -1,0 +1,63 @@
+:root{--bg:#0b0e13;--panel:#12161d;--panel2:#171c25;--line:#232a36;--text:#e6e9ee;--muted:#8b94a3;--acc:#2dd4a7;--acc2:#e8b64c;--bad:#e26d6d;--good:#2dd4a7;--link:#6cb6ff}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+h1{font-size:30px;margin:0 0 4px;letter-spacing:-.5px}
+h2{font-size:18px;margin:0 0 10px}
+h3{font-size:15px;margin:14px 0 6px}
+a{color:var(--link)}
+.top{display:flex;gap:24px;justify-content:space-between;align-items:flex-start;padding:22px 28px;border-bottom:1px solid var(--line);background:linear-gradient(180deg,#10141b,#0b0e13)}
+.sub{margin:0;color:var(--muted);max-width:640px}
+.meta{margin:8px 0 0;color:var(--muted);font-size:13px}
+.stats{display:flex;gap:10px;flex-wrap:wrap}
+.stat{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 14px;min-width:96px}
+.stat b{display:block;font-size:20px;color:var(--acc)}
+.stat span{font-size:12px;color:var(--muted)}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;margin:16px 28px;padding:16px 18px}
+.note{font-size:13px;color:var(--muted);border-left:3px solid var(--acc2);padding-left:10px}
+.muted{color:var(--muted)}
+.sm{font-size:13px;margin:10px 0 0}
+.tag{font-size:11px;font-weight:600;color:var(--acc);border:1px solid var(--acc);border-radius:20px;padding:2px 8px;vertical-align:2px}
+.controls{display:flex;gap:14px;flex-wrap:wrap;align-items:end}
+.controls label{font-size:13px;color:var(--muted);display:flex;flex-direction:column;gap:4px}
+.controls input[type=search],.controls select{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:14px;min-width:150px}
+.count{color:var(--muted);font-size:13px;margin:10px 0 0}
+.tablewrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{padding:8px 10px;text-align:left;border-bottom:1px solid var(--line);white-space:nowrap}
+th{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.4px;cursor:pointer;user-select:none}
+th.sorted{color:var(--acc)}
+tbody tr{cursor:pointer}
+tbody tr:hover{background:var(--panel2)}
+tbody tr.sel{background:#16241f}
+td.num,th.num{text-align:right}
+.up{color:var(--good)}.down{color:var(--bad)}
+.badge{font-size:11px;font-weight:700;color:#0b0e13;background:var(--acc2);border-radius:4px;padding:1px 6px}
+.pill{font-size:11px;color:var(--muted);border:1px solid var(--line);border-radius:20px;padding:1px 8px}
+.kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:10px 0}
+.kv div{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+.kv b{display:block;font-size:16px}
+.kv span{font-size:12px;color:var(--muted)}
+ol.steps{margin:8px 0;padding-left:22px}
+ol.steps li{margin:8px 0}
+ol.steps .c{color:var(--muted);font-size:13px}
+code{background:var(--panel2);border:1px solid var(--line);border-radius:4px;padding:1px 5px;font-size:13px}
+pre{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:10px;overflow-x:auto;font-size:13px}
+footer{color:var(--muted);font-size:12px;text-align:center;padding:8px 28px 24px}
+.split{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin:10px 0}
+.split h3{margin-top:0}
+.bars{font-size:13px}
+.bars .bar{display:flex;gap:8px;align-items:center;margin:6px 0}
+.bars .bl{width:168px;flex:none;text-align:right;color:var(--muted);overflow:hidden;white-space:nowrap}
+.bars .bt{flex:1;height:10px;background:var(--panel2);border-radius:5px;overflow:hidden}
+.bars .bf{height:10px;border-radius:5px}
+.bars .bf.pos{background:var(--acc)}
+.bars .bf.neg{background:var(--bad)}
+.bars .bv{width:56px;flex:none;text-align:right;font-variant-numeric:tabular-nums}
+.plot svg{width:100%;height:auto;display:block}
+.plot .cap{font-size:12px;color:var(--muted);margin:6px 0 0}
+@media(max-width:900px){.split{grid-template-columns:1fr}}
+@media(max-width:760px){.top,.panel{margin-left:12px;margin-right:12px;padding-left:12px;padding-right:12px}.top{flex-direction:column}.bars .bl{width:110px}}
+/* Screenshot mode (#shot=...): hide sections above the shot's subject, no scrolling. */
+body.shot-board #method,body.shot-filtered #method{display:none}
+body.shot-detail #method,body.shot-detail #filters,body.shot-detail #boardsec{display:none}
+body.shot-detail main section:not(#detail){display:none}

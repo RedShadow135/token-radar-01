@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Token Radar: pre-token protocols by implied value</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header class="top">
+  <div>
+    <h1>Token Radar</h1>
+    <p class="sub">Pre-token protocols, ranked by what a launch would be worth — fitted from the snapshot itself, not from a list of names.</p>
+    <p class="meta" id="meta">Snapshot loading…</p>
+  </div>
+  <div class="stats" id="stats"></div>
+</header>
+
+<section class="panel" id="method" aria-label="How the radar works">
+  <h2>How the radar works</h2>
+  <div id="method-body"><p>Loading the model…</p></div>
+  <p class="note">What this radar does <b>not</b> do: it does not predict whether or when a token launches. The implied value is this entry's own claim about what a token would be worth <i>if</i> the protocol's record stayed as it is. A protocol is called pre-token only because its DefiLlama record carries no token — the record is not proof it has none.</p>
+</section>
+
+<section class="panel" id="filters" aria-label="Filters">
+  <div class="controls">
+    <label>Search <input id="q" type="search" placeholder="name or slug"></label>
+    <label>Category <select id="cat"><option value="">All categories</option></select></label>
+    <label>Chain <select id="chain"><option value="">All chains</option></select></label>
+    <label>List <select id="list">
+      <option value="">All rows</option>
+      <option value="wl">Watchlist only</option>
+      <option value="early">Early finds (below $50M floor)</option>
+    </select></label>
+    <label>View <select id="view">
+      <option value="pre">Pre-token board (ranked)</option>
+      <option value="live">Already trading (market value)</option>
+    </select></label>
+    <label>Sort <select id="sort">
+      <option value="score">Score (implied value)</option>
+      <option value="tvl">TVL</option>
+      <option value="odds">Peer odds</option>
+      <option value="growth">7-day growth</option>
+      <option value="age">Age</option>
+    </select></label>
+  </div>
+  <p class="count" id="count"></p>
+</section>
+
+<main>
+  <section class="panel" id="boardsec" aria-label="Ranked board">
+    <h2 id="board-title">Ranked board <span class="tag">pre-token only</span></h2>
+    <div class="tablewrap"><table id="board">
+      <thead><tr>
+        <th data-k="rank">#</th><th data-k="name">Protocol</th><th data-k="tvl">TVL</th>
+        <th data-k="growth">7d</th><th data-k="age">Age</th><th data-k="mcap">Implied mcap</th>
+        <th data-k="odds">Peer odds</th><th data-k="score">Score</th><th>List</th>
+      </tr></thead>
+      <tbody></tbody>
+    </table></div>
+    <p class="muted sm">Click a header to sort (↓ marks the sorted column); click a row for its breakdown, odds, size-curve position and farm plan.</p>
+  </section>
+
+  <section class="panel" id="detail" aria-label="Protocol detail">
+    <h2>Protocol detail</h2>
+    <div id="detail-body"><p class="muted">Select a row in the board to see its value breakdown and farm plan.</p></div>
+  </section>
+
+  <section class="panel">
+    <h2>Already trading <span class="tag">market value, not a model claim</span></h2>
+    <p class="muted">These protocols record a token: the market's own market cap, never mixed into the ranking. They are the peers the curve and the odds model were fitted on.</p>
+    <div class="tablewrap"><table id="live">
+      <thead><tr><th>Protocol</th><th>Category</th><th>TVL</th><th>Market cap</th><th>mcap / TVL</th><th>7d</th></tr></thead>
+      <tbody></tbody>
+    </table></div>
+  </section>
+
+  <section class="panel">
+    <h2>Ledger: all 758 protocols accounted for</h2>
+    <div id="ledger"></div>
+  </section>
+</main>
+
+<footer><p>Token Radar · model radar-3 · snapshot 2026-11-14 · Data: DefiLlama. Implied values are model claims, not prices. No network fetches on this page.</p></footer>
+<script src="../data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
