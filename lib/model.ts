@@ -1,4 +1,35 @@
-// Token radar model v3 ("radar-3"): fitted from the snapshot itself, at run time.
+// Token radar model v4 ("radar-4"): fitted from the snapshot itself, at run time.
+//
+// v4 REVIEW (7 Dec 2026, work/exp_v4.mjs — full numbers in BUILD_LOG.md §13):
+// Two packages were tested against the v3 ("radar-3") baseline, each kept only on
+// held-out 2-fold + 3-fold + LOCO + walk-forward (cohort split by DefiLlama listing
+// date — the snapshot carries no token-launch date, so the split is by listing
+// cohort, features snapshot-as-of; see the log for the exact caveat).
+//   1. OFF-LIST indicator in the odds model: 1 for rankable rows with TVL at/above
+//      the $50M floor that are NOT on the house watchlist (exactly 20 rows).
+//      KEEP — wins on ALL FOUR tests: 2-fold 0.774 -> 0.784 (+0.010), 3-fold 0.764 ->
+//      0.775 (+0.011), LOCO 0.735 -> 0.740 (+0.005), walk-forward mean 0.652 -> 0.666
+//      (+0.014, both cutoffs improve); Brier 0.195 -> 0.190. Coefficient -1.37
+//      (folds -1.42/-1.00, same sign). The 20 rows' mean odds halve (0.47 -> 0.23);
+//      board vs v3: Spearman 0.949, top-10 overlap 8/10, top-40 34/40, 15 rows
+//      moved >20 (all 15 are off-list rows), top 1 stays veda.
+//   2. SHRUNK CATEGORY term in the value curve (re-test): Huber + shrunk category
+//      residual k=4/8/16 and ridge log-log + category dummies (lambda 10/30).
+//      DROP — every variant loses on 2-fold, 3-fold, 5-fold and LOCO-value
+//      (e.g. ridge lam=30: 2f 2.108, 3f 2.109, 5f 2.100, LOCO 2.058 vs base 2.104 /
+//      2.094 / 2.085 / 2.016). Its walk-forward "win" (2.118 vs 2.166) is noise on
+//      test sets of n=51/31 (SE ~0.2-0.3). The value curve stays the v3 Huber curve.
+// What v4 adds on top of the kept model (criteria 3-5, no model change beyond the
+// off-list column): (a) a costed farm verdict per row — net, net/hour, FARM /
+// MARGINAL / SKIP at a stated $5,000 ticket and 7% drop share, with break-evens,
+// an exit trigger from the snapshot's own 5th-percentile weekly drop, and a
+// sensitivity grid (drop share x ticket) recomputed in the browser; (b) an
+// integrity strip — checks recomputed in the browser from data.js, including a
+// checksum over the board; (c) an evidence-first cover (6 stat cards + accounting
+// + model table) as screenshot 1. Farm plan capital stays $50-$250 (the minimum
+// qualifying position); the verdict is computed at the stated ticket and the
+// dashboard says so — the two are different questions (minimum position vs the
+// economics of a $5,000 ticket), not an inconsistency.
 //
 // v3 REVIEW (7 Dec 2026, work/model-v3/exp_v3.mjs — full numbers in metrics-v3.md):
 // Five candidates were tested one by one against the v2 ("radar-3") baseline, each kept
@@ -110,6 +141,9 @@ export interface OddsFit {
   brier_heldout: number[];
   n: number;
   features: string[];
+  /** Fitted coefficients, same order as features (standardised scale for the
+   *  standardised columns; raw for the 0/1 columns, including off_list). */
+  beta: number[];
 }
 
 /** Everything the dashboard needs to explain the model. */
@@ -126,7 +160,7 @@ export interface ModelReport {
   unknown_age_days: number;
 }
 
-export const MODEL_VERSION = 'radar-3';
+export const MODEL_VERSION = 'radar-4';
 export const GROWTH_WEIGHT = 0.3;
 export const GROWTH_FLOOR = -60;
 export const GROWTH_CAP = 120;
@@ -140,6 +174,41 @@ export interface FarmStep {
   text: string;
   cost: string;
   time: string;
+}
+
+/** A costed farm verdict for one row, at the stated ticket and drop share.
+ *  The verdict is farming ECONOMICS (pro-rata slice of an assumed drop, minus
+ *  gas and T-bill forgone, per hands-on hour) — not a launch prediction, and not
+ *  the same question as the plan's $50-$250 minimum position. All inputs are
+ *  stated in the dashboard so the verdict can be recomputed and argued with. */
+export interface FarmVerdict {
+  verdict: 'FARM' | 'MARGINAL' | 'SKIP';
+  net_usd: number;
+  net_per_hour_usd: number;
+  gross_usd: number;
+  gas_usd: number;
+  tbill_usd: number;
+  hours: number;
+  ticket_usd: number;
+  drop_share: number;
+  break_even_drop: number;
+  break_even_value_usd: number;
+  exit_tvl_usd: number;
+  hold_days: number;
+}
+
+/** The farm-economics assumptions, so the dashboard can state and recompute them. */
+export interface EconomicsReport {
+  ticket_default: number;
+  tickets: number[];
+  drop_default: number;
+  drops: number[];
+  tbill_rate: number;
+  hurdle_per_hour: number;
+  gas_eth_per_tx: number;
+  gas_other_per_tx: number;
+  exit_drop_pct: number;
+  verdict_counts: { farm: number; marginal: number; skip: number };
 }
 
 /** One row of board.json: the ranked board's row. */
@@ -167,7 +236,9 @@ export interface BoardRow {
     age_days: number | null;
   };
   odds_parts: [string, number][];
+  off_list: boolean;
   farm_steps: string[];
+  verdict: FarmVerdict;
 }
 
 /** The dashboard's compact view of one row. */
@@ -189,6 +260,9 @@ export interface RadarRow {
   growth_multiplier: number;
   maturity_multiplier: number;
   watchlist: boolean;
+  off_list: boolean;
+  hold_days: number;
+  verdict: FarmVerdict;
   farm_steps: string[];
 }
 
@@ -212,7 +286,10 @@ export interface RadarData {
   watchlist_size: number;
   board_size: number;
   early_size: number;
+  off_list_size: number;
   live_size: number;
+  economics: EconomicsReport;
+  checksum: string;
   ledger: { ranked_pre_token: number; excluded_pre_token: number; token_bearing: number; total: number };
   rows: RadarRow[];
   live: LiveRow[];
@@ -276,6 +353,19 @@ export function isRankable(p: SnapshotProtocol): boolean {
     !EXCHANGE_START.test(p.name) &&
     !VERSIONED.test(p.name)
   );
+}
+
+/**
+ * Off-list: rankable, TVL at or above the floor, but NOT on the house watchlist.
+ * Exactly 20 rows in this snapshot. The watchlist is the house's own list of the
+ * 40 biggest pre-token protocols; a protocol above the floor that the house did
+ * not list is (mildly) negative evidence about token-likeness — the fitted
+ * coefficient is -1.37, and the feature survives held-out 2-fold, 3-fold, LOCO
+ * and walk-forward (see the v4 review at the top). It is computed from the
+ * snapshot + watchlist alone, with no parent/brand metadata.
+ */
+export function offList(p: SnapshotProtocol, watchlist: Set<string>, floorUsd: number): boolean {
+  return isRankable(p) && p.tvl_usd >= floorUsd && !watchlist.has(p.slug);
 }
 
 /** The snapshot's protocol by slug. */
@@ -361,8 +451,13 @@ function topChains(protocols: SnapshotProtocol[]): string[] {
   return [...freq.entries()].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0)).slice(0, 8).map(([c]) => c);
 }
 
-/** Fit the peer-odds logistic regression; returns the scorer plus validation AUCs. */
-function fitOdds(protocols: SnapshotProtocol[], asOf: string): { score: (p: SnapshotProtocol) => number; parts: (p: SnapshotProtocol) => [string, number][]; report: OddsFit } {
+/** Fit the peer-odds logistic regression; returns the scorer plus validation AUCs.
+ *  The off-list column is appended last: 1 for rankable rows at/above the floor
+ *  that the house watchlist does not name (20 rows), 0 otherwise. */
+function fitOdds(snapshot: Snapshot): { score: (p: SnapshotProtocol) => number; parts: (p: SnapshotProtocol) => [string, number][]; report: OddsFit } {
+  const protocols = snapshot.protocols;
+  const asOf = snapshot.as_of;
+  const wl = new Set(snapshot.watchlist);
   const counts = new Map<string, number>();
   for (const p of protocols) {
     const c = p.category ?? 'null';
@@ -380,6 +475,7 @@ function fitOdds(protocols: SnapshotProtocol[], asOf: string): { score: (p: Snap
     std.push(row.length);
     row.push(Math.log(p.chains.length));
     row.push(p.listed_at === null ? 1 : 0);
+    row.push(offList(p, wl, snapshot.floor_usd) ? 1 : 0);
     return { row, std };
   };
   const labels = protocols.map((p) => (isPreToken(p) ? 0 : 1));
@@ -425,14 +521,17 @@ function fitOdds(protocols: SnapshotProtocol[], asOf: string): { score: (p: Snap
   const stdCols = feats(protocols[0]!).std;
   const full = fit(protocols.map((p) => feats(p).row), labels, stdCols);
   // Logit contributions per feature group, for the dashboard's odds breakdown.
-  // The seven parts sum to logit(odds); the dashboard displays that sum.
+  // The eight parts sum to logit(odds); the dashboard displays that sum.
   const parts = (p: SnapshotProtocol): [string, number][] => {
     const { row } = feats(p);
     const x = row.map((vv, j) => (stdCols.includes(j) ? (vv - full.mu[j]!) / full.sd[j]! : vv));
     const c = (j: number): number => full.beta[j]! * x[j]!;
     const nCat = cats.length;
-    let chainsSum = c(4);
-    for (let j = 5 + nCat; j < row.length - 1; j++) chainsSum += c(j);
+    const logNIdx = 5 + nCat + chains.length;
+    const ageMissingIdx = logNIdx + 1;
+    const offListIdx = ageMissingIdx + 1;
+    let chainsSum = c(4) + c(logNIdx);
+    for (let j = 5 + nCat; j < 5 + nCat + chains.length; j++) chainsSum += c(j);
     return [
       ['intercept', round4(c(0))],
       ['size (log TVL)', round4(c(1))],
@@ -440,7 +539,8 @@ function fitOdds(protocols: SnapshotProtocol[], asOf: string): { score: (p: Snap
       ['growth', round4(c(3))],
       ['chains', round4(chainsSum)],
       ['category: ' + catKey(p, counts), round4(c(5 + cats.indexOf(catKey(p, counts))))],
-      [p.listed_at === null ? 'listing date missing' : 'listing date recorded', round4(c(row.length - 1))],
+      [p.listed_at === null ? 'listing date missing' : 'listing date recorded', round4(c(ageMissingIdx))],
+      ['off-list (not on watchlist)', round4(c(offListIdx))],
     ];
   };
   const aucIn = auc(protocols.map((p) => apply(full, p)), labels);
@@ -459,12 +559,12 @@ function fitOdds(protocols: SnapshotProtocol[], asOf: string): { score: (p: Snap
     'intercept', 'log_tvl', 'log_age', 'growth', 'n_chains',
     ...cats.map((c) => `cat:${c}`),
     ...chains.map((c) => `chain:${c}`),
-    'log_n_chains', 'age_missing',
+    'log_n_chains', 'age_missing', 'off_list',
   ];
   return {
     score: (p: SnapshotProtocol): number => apply(full, p),
     parts,
-    report: { auc_insample: aucIn, auc_heldout: heldout, brier_insample: brierIn, brier_heldout: heldoutBrier, n: protocols.length, features: featureNames },
+    report: { auc_insample: aucIn, auc_heldout: heldout, brier_insample: brierIn, brier_heldout: heldoutBrier, n: protocols.length, features: featureNames, beta: full.beta.map((b) => Math.round(b * 10000) / 10000) },
   };
 }
 
@@ -714,6 +814,95 @@ export function stepText(step: FarmStep): string {
   return s;
 }
 
+// ---------------------------------------------------------------- farm verdict economics
+
+/** The stated assumptions of every farm verdict. Change them here and the board,
+ *  the dashboard and the methodology all move together. */
+export const TICKET_DEFAULT = 5000;
+export const TICKETS = [1000, 5000, 25000];
+export const DROP_DEFAULT = 0.07;
+export const DROPS = [0.035, 0.07, 0.14];
+export const TBILL_RATE = 0.04;
+export const HURDLE_PER_HOUR = 25;
+export const GAS_ETH_PER_TX = 15;
+export const GAS_OTHER_PER_TX = 2;
+
+/** The 5th percentile of the snapshot's own 7-day TVL changes, as a positive
+ *  percent: the weekly drop the exit trigger is set from. */
+export function exitDropPct(protocols: SnapshotProtocol[]): number {
+  const chg = protocols.filter((p) => p.change_7d !== null).map((p) => p.change_7d!).sort((a, b) => a - b);
+  if (chg.length === 0) return 17.1;
+  return Math.abs(chg[Math.floor(0.05 * chg.length)]!);
+}
+
+/** Gas for one transaction on a chain, as a point estimate inside the plan's
+ *  stated range (Ethereum "roughly $5-$25", other chains "typically under $5"). */
+function gasPerTxPoint(chain: string): number {
+  return chain === 'Ethereum' ? GAS_ETH_PER_TX : GAS_OTHER_PER_TX;
+}
+
+/** Hands-on hours of the farm plan, from the plan's own step times. */
+function planHours(p: SnapshotProtocol, hold: number): number {
+  const weekly = (hold / 7) * (10 / 60);
+  const fixed = 0.25 + 10 / 60 + 10 / 60 + 5 / 60;
+  return fixed + weekly + (chain2Of(p) !== null ? 20 / 60 : 0);
+}
+
+/**
+ * A costed farm verdict at a stated ticket and drop share. The expected gross
+ * is the pro-rata slice of an assumed drop: implied value x drop share x
+ * (ticket / TVL). Costs are gas for the plan's transactions plus the T-bill
+ * yield forgone on the ticket over the hold. Net per hour decides the verdict:
+ * FARM at $25/hour or more, MARGINAL at net >= $0, otherwise SKIP. Break-evens
+ * are the drop share and the launch value at which net is exactly zero; the exit
+ * trigger is the TVL level after the snapshot's own 5th-percentile weekly drop.
+ * All of it is arithmetic on the row's own figures — no outside data.
+ */
+export function farmVerdict(p: SnapshotProtocol, impliedValueUsd: number, age: number | null, exitPct: number, ticket: number = TICKET_DEFAULT, drop: number = DROP_DEFAULT): FarmVerdict {
+  const hold = holdDaysFor(age);
+  const chain = chainOf(p);
+  const nTx = 1 + Math.ceil(hold / 7) + 1;
+  const gas = nTx * gasPerTxPoint(chain);
+  const tbill = ticket * TBILL_RATE * (hold / 365);
+  const hours = planHours(p, hold);
+  const gross = impliedValueUsd * drop * (ticket / p.tvl_usd);
+  const net = gross - gas - tbill;
+  const nph = net / hours;
+  const verdict: FarmVerdict['verdict'] = nph >= HURDLE_PER_HOUR ? 'FARM' : net >= 0 ? 'MARGINAL' : 'SKIP';
+  const slice = impliedValueUsd * (ticket / p.tvl_usd);
+  const breakEvenDrop = slice > 0 ? (gas + tbill) / slice : 1;
+  const breakEvenValue = drop * (ticket / p.tvl_usd) > 0 ? (gas + tbill) / (drop * (ticket / p.tvl_usd)) : 0;
+  const round2 = (n: number): number => Math.round(n * 100) / 100;
+  return {
+    verdict,
+    net_usd: round2(net),
+    net_per_hour_usd: round2(nph),
+    gross_usd: round2(gross),
+    gas_usd: round2(gas),
+    tbill_usd: round2(tbill),
+    hours: round2(hours),
+    ticket_usd: ticket,
+    drop_share: drop,
+    break_even_drop: round2(breakEvenDrop),
+    break_even_value_usd: Math.max(1, Math.round(breakEvenValue)),
+    exit_tvl_usd: Math.max(1, Math.round(p.tvl_usd * (1 - exitPct / 100))),
+    hold_days: hold,
+  };
+}
+
+/** FNV-1a 32-bit checksum over the board, hex 8 chars. The dashboard recomputes
+ *  it from data.js and the integrity strip compares — a mismatch means the table
+ *  on screen is not the board that was built. */
+export function checksumBoard(board: BoardRow[]): string {
+  let h = 0x811c9dc5;
+  const s = board.map((r) => `${r.slug}:${r.rank}:${r.implied_value_usd}`).join('|');
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 0x01000193) >>> 0;
+  }
+  return h.toString(16).padStart(8, '0');
+}
+
 /** The live-token protocols, by market cap, for the dashboard's Live token view. */
 export function liveRows(snapshot: Snapshot): LiveRow[] {
   return snapshot.protocols
@@ -726,7 +915,7 @@ export function liveRows(snapshot: Snapshot): LiveRow[] {
 /** The protocols the board ranks, strongest first, with ranks 1..n. */
 export function buildBoard(snapshot: Snapshot): { board: BoardRow[]; report: ModelReport; radar: RadarData } {
   const value = fitValueCurve(snapshot.protocols);
-  const odds = fitOdds(snapshot.protocols, snapshot.as_of);
+  const odds = fitOdds(snapshot);
   const report: ModelReport = {
     version: MODEL_VERSION,
     value,
@@ -741,6 +930,7 @@ export function buildBoard(snapshot: Snapshot): { board: BoardRow[]; report: Mod
   };
   const wl = new Set(snapshot.watchlist);
   const chosen = snapshot.protocols.filter(isRankable);
+  const exitPct = exitDropPct(snapshot.protocols);
   const scored = chosen.map((p) => {
     const s = scoreProtocol(p, snapshot.as_of, value, odds.score);
     return { p, ...s, score: s.impliedMcap * s.odds };
@@ -770,6 +960,8 @@ export function buildBoard(snapshot: Snapshot): { board: BoardRow[]; report: Mod
       age_days: s.age,
     },
     odds_parts: odds.parts(s.p),
+    off_list: offList(s.p, wl, snapshot.floor_usd),
+    verdict: farmVerdict(s.p, Math.max(1, Math.round(s.score)), s.age, exitPct),
     farm_steps: farmSteps(s.p, s.age).map(stepText),
   }));
   const live = liveRows(snapshot);
@@ -785,7 +977,25 @@ export function buildBoard(snapshot: Snapshot): { board: BoardRow[]; report: Mod
     watchlist_size: snapshot.watchlist.length,
     board_size: board.length,
     early_size: board.filter((r) => !wl.has(r.slug)).length,
+    off_list_size: board.filter((r) => r.off_list).length,
     live_size: live.length,
+    economics: {
+      ticket_default: TICKET_DEFAULT,
+      tickets: TICKETS,
+      drop_default: DROP_DEFAULT,
+      drops: DROPS,
+      tbill_rate: TBILL_RATE,
+      hurdle_per_hour: HURDLE_PER_HOUR,
+      gas_eth_per_tx: GAS_ETH_PER_TX,
+      gas_other_per_tx: GAS_OTHER_PER_TX,
+      exit_drop_pct: Math.round(exitPct * 10) / 10,
+      verdict_counts: {
+        farm: board.filter((r) => r.verdict.verdict === 'FARM').length,
+        marginal: board.filter((r) => r.verdict.verdict === 'MARGINAL').length,
+        skip: board.filter((r) => r.verdict.verdict === 'SKIP').length,
+      },
+    },
+    checksum: checksumBoard(board),
     ledger: {
       ranked_pre_token: board.length,
       excluded_pre_token: excludedPre,
@@ -810,6 +1020,9 @@ export function buildBoard(snapshot: Snapshot): { board: BoardRow[]; report: Mod
       growth_multiplier: r.model.growth_multiplier,
       maturity_multiplier: r.model.maturity_multiplier,
       watchlist: wl.has(r.slug),
+      off_list: r.off_list,
+      hold_days: r.verdict.hold_days,
+      verdict: r.verdict,
       farm_steps: r.farm_steps,
     })),
     live,
