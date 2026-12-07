@@ -32,6 +32,14 @@ tbody tr.sel{background:#16241f}
 td.num,th.num{text-align:right}
 .up{color:var(--good)}.down{color:var(--bad)}
 .badge{font-size:11px;font-weight:700;color:#0b0e13;background:var(--acc2);border-radius:4px;padding:1px 6px}
+.badge-off{font-size:11px;font-weight:700;color:var(--acc2);border:1px solid var(--acc2);border-radius:4px;padding:1px 6px}
+.v-farm{color:var(--good);font-weight:700}.v-marg{color:var(--acc2);font-weight:700}.v-skip{color:var(--bad);font-weight:700}
+.checks{display:flex;gap:8px 18px;flex-wrap:wrap}
+.check{font-size:13px}
+.check.ok{color:var(--good)}
+.check.bad{color:var(--bad);font-weight:700}
+.sens{font-size:13px}
+.sens td,.sens th{padding:6px 8px}
 .pill{font-size:11px;color:var(--muted);border:1px solid var(--line);border-radius:20px;padding:1px 8px}
 .kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:10px 0}
 .kv div{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:8px 10px}
@@ -58,6 +66,9 @@ footer{color:var(--muted);font-size:12px;text-align:center;padding:8px 28px 24px
 @media(max-width:900px){.split{grid-template-columns:1fr}}
 @media(max-width:760px){.top,.panel{margin-left:12px;margin-right:12px;padding-left:12px;padding-right:12px}.top{flex-direction:column}.bars .bl{width:110px}}
 /* Screenshot mode (#shot=...): hide sections above the shot's subject, no scrolling. */
-body.shot-board #method,body.shot-filtered #method{display:none}
+body.shot-cover #method,body.shot-cover #filters,body.shot-cover main{display:none}
+body.shot-board #method,body.shot-board #evidence,body.shot-board #integrity{display:none}
+body.shot-filtered #method,body.shot-filtered #evidence,body.shot-filtered #integrity{display:none}
 body.shot-detail #method,body.shot-detail #filters,body.shot-detail #boardsec{display:none}
 body.shot-detail main section:not(#detail){display:none}
+body.shot-detail #evidence,body.shot-detail #integrity{display:none}

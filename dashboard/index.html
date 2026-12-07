@@ -16,6 +16,16 @@
   <div class="stats" id="stats"></div>
 </header>
 
+<section class="panel" id="evidence" aria-label="Evidence">
+  <h2>Evidence, first</h2>
+  <div id="evidence-body"><p>Loading the model…</p></div>
+</section>
+
+<section class="panel" id="integrity" aria-label="Integrity checks">
+  <h2>Integrity checks <span class="tag">recomputed in this browser</span></h2>
+  <div id="integrity-body"><p>Loading the model…</p></div>
+</section>
+
 <section class="panel" id="method" aria-label="How the radar works">
   <h2>How the radar works</h2>
   <div id="method-body"><p>Loading the model…</p></div>
@@ -30,6 +40,7 @@
     <label>List <select id="list">
       <option value="">All rows</option>
       <option value="wl">Watchlist only</option>
+      <option value="offlist">Off-list (above floor, not watchlist)</option>
       <option value="early">Early finds (below $50M floor)</option>
     </select></label>
     <label>View <select id="view">
@@ -40,6 +51,7 @@
       <option value="score">Score (implied value)</option>
       <option value="tvl">TVL</option>
       <option value="odds">Peer odds</option>
+      <option value="verdict">Verdict (net/hour)</option>
       <option value="growth">7-day growth</option>
       <option value="age">Age</option>
     </select></label>
@@ -54,7 +66,7 @@
       <thead><tr>
         <th data-k="rank">#</th><th data-k="name">Protocol</th><th data-k="tvl">TVL</th>
         <th data-k="growth">7d</th><th data-k="age">Age</th><th data-k="mcap">Implied mcap</th>
-        <th data-k="odds">Peer odds</th><th data-k="score">Score</th><th>List</th>
+        <th data-k="odds">Peer odds</th><th data-k="score">Score</th><th data-k="verdict">Verdict</th><th>List</th>
       </tr></thead>
       <tbody></tbody>
     </table></div>
@@ -81,7 +93,7 @@
   </section>
 </main>
 
-<footer><p>Token Radar · model radar-3 · snapshot 2026-11-14 · Data: DefiLlama. Implied values are model claims, not prices. No network fetches on this page.</p></footer>
+<footer><p>Token Radar · model radar-4 · snapshot 2026-11-14 · Data: DefiLlama. Implied values are model claims, not prices. No network fetches on this page.</p></footer>
 <script src="../data.js"></script>
 <script src="app.js"></script>
 </body>
