@@ -1,4 +1,9 @@
-// Token radar model v5 ("radar-5"): fitted from the snapshot itself, at run time.
+// Token radar family variant ("radar-5.1-family"): rebuild model plus the locked
+// first-slug-token brand-sibling features. This is a mitigated local variant for
+// comparison, not a pre-registered adoption: validation recommended DO-NOT-ADOPT
+// because undated rows reverse materially and verdicts collapse. Sibling status is
+// snapshot peer evidence, not launch timing; a token sibling may instead mean the
+// brand is already tokenized and this product may never launch a separate token.
 //
 // v5 REVIEW (8 Dec 2026, work/exp_v5.mjs + work/model-v5-metrics.md):
 // Pre-registered keep rules were written before any candidate ran. Of 43 odds
@@ -175,6 +180,15 @@ export interface OddsFit {
   logloss_heldout: number;
 }
 
+/** Brand-sibling evidence from the first slug token, in this snapshot only. */
+export interface FamilyEvidence {
+  key: string;
+  sibling_count: number;
+  token_sibling_count: number;
+  token_sibling_rate_eb: number;
+  contribution: number;
+}
+
 /** Everything the dashboard needs to explain the model. */
 export interface ModelReport {
   version: string;
@@ -190,7 +204,7 @@ export interface ModelReport {
   unknown_age_days: number;
 }
 
-export const MODEL_VERSION = 'radar-5.1';
+export const MODEL_VERSION = 'radar-5.1-family';
 export const GROWTH_WEIGHT = 0.3;
 export const GROWTH_FLOOR = -60;
 export const GROWTH_CAP = 120;
@@ -271,6 +285,7 @@ export interface BoardRow {
     age_days: number | null;
   };
   odds_parts: [string, number][];
+  family: FamilyEvidence;
   off_list: boolean;
   /** P10-P90 rank across bootstrap refits, and the bootstrap median rank. */
   rank_range: [number, number];
@@ -304,6 +319,7 @@ export interface RadarRow {
   implied_mcap_usd: number;
   odds: number;
   odds_parts: [string, number][];
+  family: FamilyEvidence;
   growth_multiplier: number;
   maturity_multiplier: number;
   watchlist: boolean;
@@ -563,6 +579,7 @@ function topChains(protocols: SnapshotProtocol[]): string[] {
 function fitOdds(snapshot: Snapshot): {
   score: (p: SnapshotProtocol) => number;
   parts: (p: SnapshotProtocol) => [string, number][];
+  familyEvidence: (p: SnapshotProtocol) => FamilyEvidence;
   report: OddsFit;
   /** Standardised design rows + labels, for the bootstrap refits. */
   design: { rows: number[][]; labels: number[] };
@@ -577,8 +594,33 @@ function fitOdds(snapshot: Snapshot): {
   }
   const cats = [...new Set(protocols.map((p) => catKey(p, counts)))].sort();
   const chains = topChains(protocols);
+  // Locked family definition from validation: first slug token only. Sibling
+  // statistics are computed from the relevant training set; training rows are
+  // encoded leave-self-out so a row's own label never enters its features.
+  const familyKey = (p: SnapshotProtocol): string => p.slug.toLowerCase().split('-').filter(Boolean)[0] ?? p.slug.toLowerCase();
+  type FamilyStats = { groups: Map<string, { n: number; pos: number }>; baseRate: number };
+  const familyStatsFor = (rows: SnapshotProtocol[]): FamilyStats => {
+    const groups = new Map<string, { n: number; pos: number }>();
+    let pos = 0;
+    for (const q of rows) {
+      const y = isPreToken(q) ? 0 : 1;
+      const v = groups.get(familyKey(q)) ?? { n: 0, pos: 0 };
+      v.n++; v.pos += y; groups.set(familyKey(q), v); pos += y;
+    }
+    return { groups, baseRate: rows.length ? pos / rows.length : 0.5 };
+  };
+  const fullFamily = familyStatsFor(protocols);
+  const familyFeatures = (p: SnapshotProtocol, stats: FamilyStats, loo: boolean): [number, number] => {
+    const v = stats.groups.get(familyKey(p)) ?? { n: 0, pos: 0 };
+    let n = v.n;
+    let pos = v.pos;
+    if (loo) { n -= 1; pos -= isPreToken(p) ? 0 : 1; }
+    n = Math.max(n, 0); pos = clamp(pos, 0, n);
+    const rate = clamp((pos + 3 * stats.baseRate) / (n + 3), 0.01, 0.99);
+    return [Math.log(rate / (1 - rate)), Math.log1p(n)];
+  };
   // Continuous columns (standardised) vs 0/1 columns (left alone), tracked by index.
-  const feats = (p: SnapshotProtocol): { row: number[]; std: number[] } => {
+  const feats = (p: SnapshotProtocol, stats: FamilyStats = fullFamily, loo = false): { row: number[]; std: number[] } => {
     const age = ageDays(asOf, p.listed_at);
     const row = [1, Math.log(p.tvl_usd), Math.log1p(age ?? UNKNOWN_AGE_DAYS), (p.change_7d ?? 0) / 100, p.chains.length];
     const std = [1, 2, 3, 4];
@@ -588,6 +630,8 @@ function fitOdds(snapshot: Snapshot): {
     row.push(Math.log(p.chains.length));
     row.push(p.listed_at === null ? 1 : 0);
     row.push(offList(p, wl, snapshot.floor_usd) ? 1 : 0);
+    std.push(row.length, row.length + 1);
+    row.push(...familyFeatures(p, stats, loo));
     return { row, std };
   };
   const labels = protocols.map((p) => (isPreToken(p) ? 0 : 1));
@@ -613,8 +657,8 @@ function fitOdds(snapshot: Snapshot): {
     }
     return { beta, mu, sd, stdCols };
   };
-  const apply = (m: { beta: number[]; mu: number[]; sd: number[]; stdCols: number[] }, p: SnapshotProtocol): number => {
-    const { row, std } = feats(p);
+  const apply = (m: { beta: number[]; mu: number[]; sd: number[]; stdCols: number[] }, p: SnapshotProtocol, stats: FamilyStats = fullFamily, loo = false): number => {
+    const { row, std } = feats(p, stats, loo);
     const r = row.map((v, j) => (std.includes(j) ? (v - m.mu[j]!) / m.sd[j]! : v));
     return sigmoid(r.reduce((t, x, j) => t + x * m.beta[j]!, 0));
   };
@@ -631,7 +675,7 @@ function fitOdds(snapshot: Snapshot): {
     return s / scores.length;
   };
   const stdCols = feats(protocols[0]!).std;
-  const full = fit(protocols.map((p) => feats(p).row), labels, stdCols);
+  const full = fit(protocols.map((p) => feats(p, fullFamily, true).row), labels, stdCols);
   // Logit contributions per feature group, for the dashboard's odds breakdown.
   // The eight parts sum to logit(odds); the dashboard displays that sum.
   const parts = (p: SnapshotProtocol): [string, number][] => {
@@ -642,6 +686,8 @@ function fitOdds(snapshot: Snapshot): {
     const logNIdx = 5 + nCat + chains.length;
     const ageMissingIdx = logNIdx + 1;
     const offListIdx = ageMissingIdx + 1;
+    const familyRateIdx = offListIdx + 1;
+    const familyCountIdx = familyRateIdx + 1;
     let chainsSum = c(4) + c(logNIdx);
     for (let j = 5 + nCat; j < 5 + nCat + chains.length; j++) chainsSum += c(j);
     return [
@@ -653,18 +699,34 @@ function fitOdds(snapshot: Snapshot): {
       ['category: ' + catKey(p, counts), round4(c(5 + cats.indexOf(catKey(p, counts))))],
       [p.listed_at === null ? 'listing date missing' : 'listing date recorded', round4(c(ageMissingIdx))],
       ['off-list (not on watchlist)', round4(c(offListIdx))],
+      ['brand sibling status', round4(c(familyRateIdx) + c(familyCountIdx))],
     ];
   };
-  const aucIn = auc(protocols.map((p) => apply(full, p)), labels);
-  const brierIn = brier(protocols.map((p) => apply(full, p)), labels);
+  const familyEvidence = (p: SnapshotProtocol): FamilyEvidence => {
+    const key = familyKey(p);
+    const v = fullFamily.groups.get(key) ?? { n: 1, pos: isPreToken(p) ? 0 : 1 };
+    const siblingCount = Math.max(0, v.n - 1);
+    const tokenSiblingCount = Math.max(0, v.pos - (isPreToken(p) ? 0 : 1));
+    const contribution = parts(p).find(([name]) => name.startsWith('brand sibling'))?.[1] ?? 0;
+    return {
+      key,
+      sibling_count: siblingCount,
+      token_sibling_count: tokenSiblingCount,
+      token_sibling_rate_eb: round4(clamp((tokenSiblingCount + 3 * fullFamily.baseRate) / (siblingCount + 1 + 3), 0.01, 0.99)),
+      contribution,
+    };
+  };
+  const aucIn = auc(protocols.map((p) => apply(full, p, fullFamily, true)), labels);
+  const brierIn = brier(protocols.map((p) => apply(full, p, fullFamily, true)), labels);
   const heldout: number[] = [];
   const heldoutBrier: number[] = [];
   const oof: { score: number; y: number }[] = [];
   for (const fold of [0, 1]) {
     const tr = protocols.filter((p) => foldOf(p.slug) !== fold);
     const te = protocols.filter((p) => foldOf(p.slug) === fold);
-    const m = fit(tr.map((p) => feats(p).row), tr.map((p) => (isPreToken(p) ? 0 : 1)), stdCols);
-    const sc = te.map((p) => apply(m, p));
+    const trainFamily = familyStatsFor(tr);
+    const m = fit(tr.map((p) => feats(p, trainFamily, true).row), tr.map((p) => (isPreToken(p) ? 0 : 1)), stdCols);
+    const sc = te.map((p) => apply(m, p, trainFamily, false));
     const ys = te.map((p) => (isPreToken(p) ? 0 : 1));
     heldout.push(auc(sc, ys));
     heldoutBrier.push(brier(sc, ys));
@@ -674,15 +736,16 @@ function fitOdds(snapshot: Snapshot): {
     'intercept', 'log_tvl', 'log_age', 'growth', 'n_chains',
     ...cats.map((c) => `cat:${c}`),
     ...chains.map((c) => `chain:${c}`),
-    'log_n_chains', 'age_missing', 'off_list',
+    'log_n_chains', 'age_missing', 'off_list', 'fam_eb_rate', 'fam_log_count',
   ];
   const designRows = protocols.map((p) => {
-    const { row, std } = feats(p);
+    const { row, std } = feats(p, fullFamily, true);
     return row.map((v, j) => (std.includes(j) ? (v - full.mu[j]!) / full.sd[j]! : v));
   });
   return {
     score: (p: SnapshotProtocol): number => apply(full, p),
     parts,
+    familyEvidence,
     report: {
       auc_insample: aucIn, auc_heldout: heldout, brier_insample: brierIn, brier_heldout: heldoutBrier,
       n: protocols.length, features: featureNames, beta: full.beta.map((b) => Math.round(b * 10000) / 10000),
@@ -1290,6 +1353,7 @@ export function buildBoard(snapshot: Snapshot): { board: BoardRow[]; report: Mod
       age_days: s.age,
     },
     odds_parts: odds.parts(s.p),
+    family: odds.familyEvidence(s.p),
     off_list: offList(s.p, wl, snapshot.floor_usd),
     rank_range: boot.bySlug.get(s.p.slug)!.range,
     rank_median: boot.bySlug.get(s.p.slug)!.median,
@@ -1373,6 +1437,7 @@ export function buildBoard(snapshot: Snapshot): { board: BoardRow[]; report: Mod
       implied_mcap_usd: r.model.implied_mcap_usd,
       odds: r.model.odds,
       odds_parts: r.odds_parts,
+      family: r.family,
       growth_multiplier: r.model.growth_multiplier,
       maturity_multiplier: r.model.maturity_multiplier,
       watchlist: wl.has(r.slug),
