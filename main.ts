@@ -1,4 +1,4 @@
-// Token radar entry (Node 22, standard library only) — model radar-5.1.
+// Token radar entry (Node 22, standard library only) — model radar-5.1-family.
 //
 // Reads the sealed snapshot from /input/snapshot.json (or --input <file|dir>), fits the value
 // curve and the peer-odds model on the snapshot itself (lib/model.ts), writes the ranked board
