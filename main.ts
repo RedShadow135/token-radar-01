@@ -1,4 +1,4 @@
-// Token radar entry (Node 22, standard library only) — model radar-4.
+// Token radar entry (Node 22, standard library only) — model radar-5.1.
 //
 // Reads the sealed snapshot from /input/snapshot.json (or --input <file|dir>), fits the value
 // curve and the peer-odds model on the snapshot itself (lib/model.ts), writes the ranked board
@@ -66,7 +66,7 @@ function copyFiles(from: string, to: string): string[] {
 copyFiles(join(here, 'dashboard'), join(out, 'dashboard'));
 const shots = copyFiles(join(here, 'screenshots'), join(out, 'screenshots'));
 if (shots.length < 3) {
-  process.stderr.write(`token radar: screenshots/ holds ${shots.length} image${shots.length === 1 ? '' : 's'}: hand in 3, the board, a detail view and a filtered view\n`);
+  process.stderr.write(`token radar: screenshots/ holds ${shots.length} image${shots.length === 1 ? '' : 's'}: hand in 3-4: cover, board, a detail view and a filtered view\n`);
   process.exit(1);
 }
 for (const name of shots) {
