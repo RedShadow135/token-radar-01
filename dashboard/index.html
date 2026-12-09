@@ -10,7 +10,7 @@
 <header class="top">
   <div>
     <h1>Token Radar</h1>
-    <p class="sub">Pre-token protocols, ranked by what a launch would be worth — fitted from the snapshot itself, not from a list of names.</p>
+    <p class="sub">Pre-token protocols ranked by odds-weighted conditional value — fitted from the snapshot itself, not from a list of names.</p>
     <p class="meta" id="meta">Snapshot loading…</p>
   </div>
   <div class="stats" id="stats"></div>
@@ -26,12 +26,6 @@
   <div id="integrity-body"><p>Loading the model…</p></div>
 </section>
 
-<section class="panel" id="method" aria-label="How the radar works">
-  <h2>How the radar works</h2>
-  <div id="method-body"><p>Loading the model…</p></div>
-  <p class="note">What this radar does <b>not</b> do: it does not predict whether or when a token launches. The implied value is this entry's own claim about what a token would be worth <i>if</i> the protocol's record stayed as it is. A protocol is called pre-token only because its DefiLlama record carries no token — the record is not proof it has none.</p>
-</section>
-
 <section class="panel" id="filters" aria-label="Filters">
   <div class="controls">
     <label>Search <input id="q" type="search" placeholder="name or slug"></label>
@@ -45,10 +39,16 @@
     </select></label>
     <label>View <select id="view">
       <option value="pre">Pre-token board (ranked)</option>
-      <option value="live">Already trading (market value)</option>
+      <option value="live">Already trading (market value)</option><option value="audit">All / not ranked audit</option>
     </select></label>
+    <label>Verdict <select id="vfilter">
+      <option value="">All verdicts</option><option>FARM</option><option>MARGINAL</option><option>SKIP</option>
+    </select></label>
+    <label>Ticket <select id="ticket"><option value="1000">$1,000</option><option value="5000" selected>$5,000</option><option value="25000">$25,000</option></select></label>
+    <label>Horizon <select id="horizon"><option value="30" selected>30 days</option><option value="84">84 days</option><option value="180">180 days</option></select></label>
+    <label>Drop share <select id="drop"><option value="0.035">3.5%</option><option value="0.07" selected>7%</option><option value="0.14">14%</option></select></label>
     <label>Sort <select id="sort">
-      <option value="score">Score (implied value)</option>
+      <option value="score">Odds-weighted score</option>
       <option value="tvl">TVL</option>
       <option value="odds">Peer odds</option>
       <option value="verdict">Verdict (net/hour)</option>
@@ -56,9 +56,10 @@
       <option value="age">Age</option>
     </select></label>
   </div>
-  <p class="count" id="count"></p>
+  <p class="count"><span id="count"></span> <button id="csv" type="button">CSV</button> <button id="json" type="button">JSON</button></p>
 </section>
 
+<section class="panel" id="compare-sec" aria-label="Pinned comparison" hidden><h2>Pinned comparison</h2><div id="compare-body"></div></section>
 <main>
   <section class="panel" id="boardsec" aria-label="Ranked board">
     <h2 id="board-title">Ranked board <span class="tag">pre-token only</span></h2>
@@ -70,7 +71,7 @@
       </tr></thead>
       <tbody></tbody>
     </table></div>
-    <p class="muted sm">Click a header to sort (↓ marks the sorted column); click a row for its breakdown, odds, size-curve position and farm plan.</p>
+    <p class="muted sm">Click a header to sort (↓ marks the sorted column); Range is the P10–P90 rank across 200 bootstrap refits. Click a row for semantics, eligibility gate, nearest priced peers and the scenario farm plan. Pin rows to compare them; pins persist locally.</p>
   </section>
 
   <section class="panel" id="detail" aria-label="Protocol detail">
@@ -78,7 +79,13 @@
     <div id="detail-body"><p class="muted">Select a row in the board to see its value breakdown and farm plan.</p></div>
   </section>
 
-  <section class="panel">
+<section class="panel" id="method" aria-label="How the radar works">
+  <h2>How the radar works</h2>
+  <div id="method-body"><p>Loading the model…</p></div>
+  <p class="note">What this radar does <b>not</b> do: it does not predict whether or when a token launches. The implied value is this entry's own claim about what a token would be worth <i>if</i> the protocol's record stayed as it is. A protocol is called pre-token only because its DefiLlama record carries no token — the record is not proof it has none.</p>
+</section>
+
+  <section class="panel" id="live-sec">
     <h2>Already trading <span class="tag">market value, not a model claim</span></h2>
     <p class="muted">These protocols record a token: the market's own market cap, never mixed into the ranking. They are the peers the curve and the odds model were fitted on.</p>
     <div class="tablewrap"><table id="live">
@@ -87,13 +94,13 @@
     </table></div>
   </section>
 
-  <section class="panel">
+  <section class="panel" id="ledger-sec">
     <h2>Ledger: all 758 protocols accounted for</h2>
     <div id="ledger"></div>
   </section>
 </main>
 
-<footer><p>Token Radar · model radar-4 · snapshot 2026-11-14 · Data: DefiLlama. Implied values are model claims, not prices. No network fetches on this page.</p></footer>
+<footer><p>Token Radar · model radar-5.1 · snapshot 2026-11-14 · Data: DefiLlama. Implied values are model claims, not prices. No network fetches on this page.</p></footer>
 <script src="../data.js"></script>
 <script src="app.js"></script>
 </body>
